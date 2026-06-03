@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useState, ReactNode, useEffect } from 'react';
 import { apiService } from '../services/api.service';
+import { useAuth } from './AuthContext';
+import { useCash } from './CashContext';
 import {
   User,
   Product,
@@ -72,7 +74,8 @@ interface AppContextType {
   clientes: Client[];
   obtenerCliente: (id: string | number) => Client | undefined;
   actualizarCliente: (cliente: Client) => void;
- 
+  agregarCliente: (cliente: Client) => void;
+
   carrito: CartItem[];
   agregarAlCarrito: (producto: Product, cantidad: number) => void;
   actualizarCantidad: (productoId: string | number, cantidad: number) => void;
@@ -82,8 +85,9 @@ interface AppContextType {
  
   ventas: VentaLocal[];
   registrarVenta: (tipo: PaymentType, clienteId?: string) => Promise<{ success: boolean; message?: string }>;
+  agregarVentaLocal: (venta: VentaLocal) => void;
   ventasDelDia: () => VentaLocal[];
- 
+
   caja: CajaLocal;
   abrirCaja: (saldoInicial: number) => void;
   cerrarCaja: (efectivoFisico: number) => void;
@@ -101,7 +105,8 @@ interface AppContextType {
 const AppContext = createContext<AppContextType | undefined>(undefined);
  
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [usuario, setUsuario] = useState<User | null>(null);
+  const { user: authUser, login: authLogin, logout: authLogout } = useAuth();
+  const usuario = authUser;
   const [productos, setProductos] = useState<Product[]>([]);
   const [clientes, setClientes] = useState<Client[]>([]);
   const [carrito, setCarrito] = useState<CartItem[]>([]);
@@ -117,67 +122,62 @@ export function AppProvider({ children }: { children: ReactNode }) {
   });
   const [movimientosCaja, setMovimientosCaja] = useState<MovimientoCajaLocal[]>([]);
   const [cuentasPorCobrar, setCuentasPorCobrar] = useState<Receivable[]>([]);
- 
+  const { cashSession } = useCash();
+
   // ── Carga inicial desde backend ──────────────────────────────
   useEffect(() => {
     let mounted = true;
- 
+
     const loadFromApi = async () => {
+      if (!authUser) return;
       try {
         const [apiProducts, apiClients] = await Promise.all([
           apiService.getProducts(),
           apiService.getClients(),
         ]);
-        console.log('Productos raw:', apiProducts);
- 
+
         if (!mounted) return;
- 
+
         if (apiProducts?.length) setProductos(apiProducts as Product[]);
-        if (apiClients?.length)  setClientes(apiClients as Client[]);
- 
-        // Sesión de caja activa
-        try {
-          const apiSession: CashSession | null = await apiService.getActiveCashSession().catch(() => null);
-          if (apiSession) {
-            setCaja(prev => ({
-              ...prev,
-              id: apiSession.id,
-              estado: apiSession.status === 'ABIERTA' ? 'ABIERTA' : 'CERRADA',
-              saldo_inicial: apiSession.opening_amount,
-              saldo_teorico: apiSession.theoretical_amount ?? apiSession.opening_amount,
-            }));
-          }
-        } catch {
-          // ignore — caja queda cerrada
-        }
+        if (apiClients?.length) setClientes(apiClients as Client[]);
       } catch {
         // Si falla la API, la app sigue funcionando con estado vacío
       }
     };
- 
+
     loadFromApi();
     return () => { mounted = false; };
-  }, []);
- 
-  // ── Autenticación ────────────────────────────────────────────
+  }, [authUser]);
+
+  useEffect(() => {
+    if (cashSession?.status === 'ABIERTA') {
+      setCaja(prev => ({
+        ...prev,
+        id: cashSession.id,
+        estado: 'ABIERTA',
+        cajero: usuario?.full_name || prev.cajero,
+        saldo_inicial: cashSession.opening_amount,
+        saldo_teorico: cashSession.theoretical_amount ?? cashSession.opening_amount,
+      }));
+    } else {
+      setCaja(prev => ({
+        ...prev,
+        estado: 'CERRADA',
+      }));
+    }
+  }, [cashSession, usuario?.full_name]);
  
   const login = async (email: string, password: string): Promise<boolean> => {
-    // Mock de autenticación
-    if (email === 'admin@camuchita.com' && password === 'admin123') {
-      setUsuario({
-        id: 1,
-        email,
-        full_name: 'Administrador',
-        role: 'admin',
-        is_active: true,
-      });
+    try {
+      await authLogin({ email, password });
       return true;
+    } catch {
+      return false;
     }
-    return false;
   };
  
   const logout = () => {
-    setUsuario(null);
+    authLogout();
     setCarrito([]);
   };
  
@@ -208,6 +208,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
  
   const actualizarCliente = (cliente: Client) => {
     setClientes(prev => prev.map(c => c.id === cliente.id ? cliente : c));
+  };
+
+  const agregarCliente = (cliente: Client) => {
+    setClientes(prev => [cliente, ...prev]);
   };
  
   // ── Carrito ──────────────────────────────────────────────────
@@ -283,8 +287,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
  
     try {
-      const activeSession: CashSession | null = await apiService.getActiveCashSession().catch(() => null);
-      if (!activeSession) return { success: false, message: 'No hay sesión de caja activa' };
+      if (!cashSession) return { success: false, message: 'No hay sesión de caja activa' };
  
       const totales = calcularTotales();
  
@@ -292,7 +295,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         number: `V${Date.now()}`,
         venta_type: tipo,
         cliente_id: tipo === 'FIADO' ? Number(clienteId) : null,
-        caja_session_id: activeSession.id,
+        caja_session_id: cashSession.id,
         subtotal: totales.subtotal,
         tax: totales.igv,
         total: totales.total,
@@ -335,6 +338,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       console.error('Error registrando venta:', error);
       return { success: false, message: (error as any)?.message ?? String(error) };
     }
+  };
+
+  const agregarVentaLocal = (venta: VentaLocal) => {
+    setVentas(prev => [...prev, venta]);
   };
  
   const ventasDelDia = (): VentaLocal[] => {
@@ -398,8 +405,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
  
     try {
-      const response: PaymentResponse = await apiService.registerPayment(payload);
- 
+      const response = await apiService.registerPayment(payload);
+
       // Actualizar cuenta localmente
       setCuentasPorCobrar(prev =>
         prev.map(c => {
@@ -465,6 +472,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         clientes,
         obtenerCliente,
         actualizarCliente,
+        agregarCliente,
         carrito,
         agregarAlCarrito,
         actualizarCantidad,
@@ -473,6 +481,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         calcularTotales,
         ventas,
         registrarVenta,
+        agregarVentaLocal,
         ventasDelDia,
         caja,
         abrirCaja,

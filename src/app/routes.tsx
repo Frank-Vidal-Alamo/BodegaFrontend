@@ -13,20 +13,9 @@ import { Layout } from "./components/layout";
 import { ProtectedRoute } from "./components/guards/ProtectedRoute";
 import { AdminRoute } from "./components/guards/AdminRoute";
 import { CashRoute } from "./components/guards/CashRoute";
-import { AuthProvider } from "./context/AuthContext";
-import { CashProvider } from "./context/CashContext";
-import { AppProvider } from "./context/AppContext";
 
 function RootLayout() {
-  return (
-    <AuthProvider>
-      <CashProvider>
-        <AppProvider>
-          <Outlet /> {/* Aquí se renderizan tus páginas de forma segura */}
-        </AppProvider>
-      </CashProvider>
-    </AuthProvider>
-  );
+  return <Outlet />;
 }
 
 export const router = createBrowserRouter([
