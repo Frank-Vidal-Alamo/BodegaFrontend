@@ -9,7 +9,6 @@
  */
 
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { useNavigate } from 'react-router';
 import { apiService } from '../services/api.service';
 import type { User, LoginCredentials, UserRole } from '../types';
 
@@ -57,11 +56,16 @@ function decodeToken(token: string): { sub: string; role?: string; exp: number }
 }
 
 function normalizeUser(user: BackendUser): User {
+  const normalizedRole = ((user.role ?? user.rol ?? 'user') as string).toLowerCase() as UserRole;
+  const displayRole = normalizedRole === 'admin' ? 'ADMIN' : 'USER';
+
   return {
     id: user.id,
+    full_name: user.full_name ?? (user as any).username ?? '',
     username: user.full_name ?? (user as any).username ?? '',
     email: user.email,
-    rol: (user.role ?? user.rol ?? 'USER').toUpperCase() as UserRole,
+    role: normalizedRole,
+    rol: displayRole,
     is_active: user.is_active,
     created_at: user.created_at,
   };
@@ -89,7 +93,6 @@ async function refreshSession(): Promise<boolean> {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const navigate = useNavigate();
 
   // Cargar usuario desde token al iniciar
   useEffect(() => {
@@ -152,9 +155,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // 3. Cargar datos del usuario
       const userData = await apiService.getMe();
       setUser(normalizeUser(userData as BackendUser));
-
-      // 4. Redirigir al dashboard
-      navigate('/dashboard');
     } catch (error) {
       // Limpiar tokens en caso de error
       localStorage.removeItem('access_token');
@@ -169,14 +169,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Preserve active cash session state so the user can recover an open caja
     // if cerró sesión sin cerrar caja en el backend.
     setUser(null);
-    navigate('/login');
+    window.location.href = '/login';
   };
 
   const hasRole = (role: UserRole): boolean => {
-    return user?.rol === role;
+    return user?.role === role;
   };
 
-  const isAdmin = user?.rol === 'ADMIN';
+  const isAdmin = user?.role === 'admin';
 
   const value: AuthContextType = {
     user,
