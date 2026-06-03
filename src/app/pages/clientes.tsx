@@ -1,9 +1,13 @@
-import { useState } from "react";
+import { ChangeEvent, useState } from "react";
 import { useApp } from "../context/AppContext";
-import { Search, Plus, Edit, DollarSign, X } from "lucide-react";
+import { Search, Plus, UserPlus, Edit, DollarSign, X } from "lucide-react";
 import { Badge, BadgeStatus } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
+import { Label } from "../components/ui/label";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "../components/ui/dialog";
+import { apiService } from "../services/api.service";
+import { toast } from "sonner";
 import { ClientCard } from "../components/ui/client-card";
 import { Client } from "../types";
 
@@ -12,9 +16,19 @@ export function ClientesPage() {
   const [selectedClient, setSelectedClient] = useState<Client | null>(null);
   const [showPaymentInput, setShowPaymentInput] = useState(false);
   const [paymentAmount, setPaymentAmount] = useState("");
+  const [modalCliente, setModalCliente] = useState(false);
+  const [clienteForm, setClienteForm] = useState({
+    names: '',
+    last_names: '',
+    document: '',
+    phone: '',
+    email: '',
+    address: '',
+    credit_limit: 0,
+  });
 
-  // 1. CORRECCIÓN: Traemos 'caja' y 'movimientosCaja' ya que 'abonos' no existe en el Contexto
-  const { clientes, obtenerCuentasCliente, registrarAbono, caja, movimientosCaja } = useApp();
+  // 1. CORRECCIÓN: Traemos 'agregarCliente', 'caja' y 'movimientosCaja'
+  const { clientes, obtenerCuentasCliente, registrarAbono, caja, movimientosCaja, agregarCliente } = useApp();
 
   // 2. CORRECCIÓN: Búsqueda segura usando las propiedades tipadas en inglés (names, document, phone)
   const filteredClients = clientes.filter((client: Client) =>
@@ -22,6 +36,51 @@ export function ClientesPage() {
     String(client.document ?? '').includes(search) ||
     String(client.phone ?? '').includes(search)
   );
+
+  const handleClienteInputChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const { name, value } = event.target;
+    setClienteForm((prev) => ({
+      ...prev,
+      [name]: name === 'credit_limit' ? Number(value) : value,
+    }));
+  };
+
+  const handleAgregarCliente = async () => {
+    if (!clienteForm.names.trim()) {
+      alert('Ingrese el nombre del cliente.');
+      return;
+    }
+    if (clienteForm.credit_limit < 0) {
+      alert('El límite de crédito no puede ser negativo.');
+      return;
+    }
+
+    try {
+      const createdClient = await apiService.createClient({
+        names: clienteForm.names,
+        last_names: clienteForm.last_names || undefined,
+        document: clienteForm.document || undefined,
+        phone: clienteForm.phone || undefined,
+        email: clienteForm.email || undefined,
+        address: clienteForm.address || undefined,
+        credit_limit: clienteForm.credit_limit,
+      });
+      agregarCliente(createdClient);
+      setClienteForm({
+        names: '',
+        last_names: '',
+        document: '',
+        phone: '',
+        email: '',
+        address: '',
+        credit_limit: 0,
+      });
+      setModalCliente(false);
+      toast.success('Cliente agregado correctamente.');
+    } catch (error) {
+      toast.error('No se pudo crear el cliente.');
+    }
+  };
 
   return (
     <div className="h-screen flex">
@@ -33,9 +92,110 @@ export function ClientesPage() {
               <h1 className="text-2xl font-semibold text-slate-900">Gestión de Clientes</h1>
               <p className="text-sm text-slate-600 mt-1">Administra clientes y cuentas por cobrar</p>
             </div>
-            <Button variant="primary" icon={<Plus className="size-4" />}>
-              Nuevo cliente
-            </Button>
+            <Dialog open={modalCliente} onOpenChange={setModalCliente}>
+              <DialogTrigger asChild>
+                <Button variant="primary" icon={<UserPlus className="size-4" />}>
+                  Nuevo cliente
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-lg">
+                <DialogHeader>
+                  <DialogTitle>Nuevo cliente</DialogTitle>
+                </DialogHeader>
+                <div className="space-y-4">
+                  <div>
+                    <Label htmlFor="cliente-nombre">Nombre</Label>
+                    <Input
+                      id="cliente-nombre"
+                      name="names"
+                      value={clienteForm.names}
+                      onChange={handleClienteInputChange}
+                      placeholder="Ej. Juan"
+                      className="mt-1"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="cliente-apellido">Apellidos</Label>
+                    <Input
+                      id="cliente-apellido"
+                      name="last_names"
+                      value={clienteForm.last_names}
+                      onChange={handleClienteInputChange}
+                      placeholder="Ej. Pérez Gómez"
+                      className="mt-1"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="cliente-documento">Documento</Label>
+                    <Input
+                      id="cliente-documento"
+                      name="document"
+                      value={clienteForm.document}
+                      onChange={handleClienteInputChange}
+                      placeholder="DNI o RUC"
+                      className="mt-1"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <Label htmlFor="cliente-telefono">Teléfono</Label>
+                      <Input
+                        id="cliente-telefono"
+                        name="phone"
+                        value={clienteForm.phone}
+                        onChange={handleClienteInputChange}
+                        placeholder="Ej. 987654321"
+                        className="mt-1"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="cliente-email">Email</Label>
+                      <Input
+                        id="cliente-email"
+                        name="email"
+                        value={clienteForm.email}
+                        onChange={handleClienteInputChange}
+                        placeholder="Ej. cliente@dominio.com"
+                        className="mt-1"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <Label htmlFor="cliente-direccion">Dirección</Label>
+                    <Input
+                      id="cliente-direccion"
+                      name="address"
+                      value={clienteForm.address}
+                      onChange={handleClienteInputChange}
+                      placeholder="Ej. Av. Siempre Viva 123"
+                      className="mt-1"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="cliente-limite">Límite de crédito</Label>
+                    <Input
+                      id="cliente-limite"
+                      name="credit_limit"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={clienteForm.credit_limit}
+                      onChange={handleClienteInputChange}
+                      placeholder="0.00"
+                      className="mt-1"
+                    />
+                  </div>
+                </div>
+                <DialogFooter>
+                  <Button type="button" variant="secondary" onClick={() => setModalCliente(false)}>
+                    Cancelar
+                  </Button>
+                  <Button type="button" onClick={handleAgregarCliente}>
+                    Guardar cliente
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
           </div>
 
           <Input
@@ -64,10 +224,9 @@ export function ClientesPage() {
                 {filteredClients.map((client: Client) => (
                   <tr
                     key={client.id}
-                    className={`hover:bg-slate-50 cursor-pointer ${
+                    className={`hover:bg-slate-50 ${
                       client.credit_status === "MOROSO" ? "bg-red-50/50" : ""
                     }`}
-                    onClick={() => setSelectedClient(client)}
                   >
                     {/* 3. CORRECCIÓN: Mapeo de campos de la tabla a la interfaz real */}
                     <td className="px-4 py-3 text-sm text-slate-900">{client.names}</td>
@@ -86,12 +245,20 @@ export function ClientesPage() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center justify-center gap-2">
-                        <button className="p-1.5 hover:bg-slate-100 rounded text-slate-600">
-                          <Edit className="size-4" />
-                        </button>
-                        <button className="p-1.5 hover:bg-emerald-50 rounded text-emerald-600">
-                          <DollarSign className="size-4" />
-                        </button>
+                        <button
+                        className="p-1.5 hover:bg-slate-100 rounded text-slate-600"
+                        onClick={() => setSelectedClient(client)}
+                        type="button"
+                      >
+                        <Edit className="size-4" />
+                      </button>
+                      <button
+                        className="p-1.5 hover:bg-emerald-50 rounded text-emerald-600"
+                        onClick={() => setSelectedClient(client)}
+                        type="button"
+                      >
+                        <DollarSign className="size-4" />
+                      </button>
                       </div>
                     </td>
                   </tr>
@@ -121,7 +288,12 @@ export function ClientesPage() {
 
           <div className="flex-1 overflow-y-auto p-4 space-y-6">
             {/* Tarjeta de crédito */}
-            <ClientCard {...selectedClient} />
+            <ClientCard
+            name={selectedClient.names}
+            status={selectedClient.credit_status}
+            creditLimit={selectedClient.credit_limit}
+            currentDebt={selectedClient.pending_balance}
+          />
 
             {/* Historial de cuentas por cobrar */}
             <div>
