@@ -7,12 +7,14 @@ import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Badge } from "../components/ui/badge";
 import { useCash } from "../context/CashContext";
+import { useApp } from "../context/AppContext";
 import { apiService } from "../services/api.service";
 import type { Product, Client, CartItem as CartItemType, PaymentType } from "../types";
 import { toast } from "sonner";
 
 export function POSPage() {
   const { cashSession } = useCash();
+  const { agregarVentaLocal, usuario } = useApp();
   const [products, setProducts] = useState<Product[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
   const [categories, setCategories] = useState<string[]>(["Todos"]);
@@ -34,12 +36,32 @@ export function POSPage() {
         apiService.getProducts(),
         apiService.getClients(),
       ]);
-      setProducts(productsData.filter((p) => p.is_active));
+
+      const categoriesData = await apiService.getCategories().catch(() => []);
+      const categoriesById = new Map<number, string>(
+        categoriesData.map((category: any) => [category.id, category.name])
+      );
+
+      const normalizedProducts = productsData.map((product) => {
+        const categoryId = product.category_id ?? product.categoria_id;
+        const categoryName = categoryId ? categoriesById.get(categoryId) : undefined;
+
+        if (categoryName && product.category?.name !== categoryName) {
+          return {
+            ...product,
+            category: { id: categoryId ?? 0, name: categoryName },
+          };
+        }
+
+        return product;
+      });
+
+      setProducts(normalizedProducts.filter((p) => p.is_active));
       setClients(clientsData.filter((c) => c.is_active));
 
       // Extraer categorías únicas
       const uniqueCategories = Array.from(
-        new Set(productsData.map((p) => p.category?.name).filter(Boolean))
+        new Set(normalizedProducts.map((p) => p.category?.name).filter(Boolean))
       ) as string[];
       setCategories(["Todos", ...uniqueCategories]);
     } catch (error) {
@@ -175,26 +197,40 @@ export function POSPage() {
 
     try {
       const saleData = {
-        client_id: saleType === "FIADO" ? selectedClientId : null,
-        payment_type: saleType,
-        cash_session_id: cashSession.id,
+        number: `V${Date.now()}`,
+        venta_type: saleType,
+        cliente_id: saleType === "FIADO" ? selectedClientId : null,
+        caja_session_id: cashSession.id,
+        subtotal,
+        tax: igv,
+        total,
+        payment_method: saleType === "CONTADO" ? "EFECTIVO" : null,
         details: cart.map((item) => ({
-          product_id: item.product.id,
+          producto_id: item.product.id,
           quantity: item.quantity,
-          unit_price: item.product.price,
-          subtotal: item.subtotal,
+          unit_price: item.product.venta_price,
         })),
       };
 
       const sale = await apiService.createSale(saleData);
-      toast.success(`Venta registrada: ${sale.sale_number}`);
+      agregarVentaLocal({
+        id: sale.id,
+        fecha: new Date(),
+        tipo: saleType,
+        cliente_id: selectedClientId ? String(selectedClientId) : undefined,
+        cliente_nombre: selectedClient?.names,
+        items: cart,
+        subtotal,
+        igv,
+        total,
+        estado: 'COMPLETADA',
+        cajero: usuario?.full_name || 'Sistema',
+      });
 
-      // Limpiar carrito y reiniciar
+      toast.success(`Venta registrada: ${sale.number}`);
       setCart([]);
       setSaleType("CONTADO");
       setSelectedClientId(null);
-
-      // Recargar productos para actualizar stock
       loadData();
     } catch (error) {
       toast.error("Error al registrar la venta");

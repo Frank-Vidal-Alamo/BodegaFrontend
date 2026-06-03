@@ -2,7 +2,7 @@ import { Badge, BadgeStatus } from '../ui/badge';
 import type { CreditStatus } from '../../types';
  
 // Todos los estados posibles en la app
-type EstadoApp = CreditStatus | 'ABIERTA' | 'CERRADA' | 'PENDIENTE' | 'COMPLETADA' | 'CANCELADA' | 'CANCELADO';
+type EstadoApp = CreditStatus | 'ABIERTA' | 'CERRADA' | 'PENDIENTE' | 'COMPLETADA' | 'CANCELADA' | 'CANCELADO' | 'VENCIDA';
  
 interface EstadoBadgeProps {
   estado: EstadoApp;
@@ -21,6 +21,7 @@ const toStatus = (estado: EstadoApp): BadgeStatus => {
     'CANCELADO':  'CANCELADO',
     'ABIERTA':    'ABIERTA',
     'CERRADA':    'CERRADA',
+    'VENCIDA':    'PENDIENTE',
   };
   return map[estado] ?? 'PENDIENTE';
 };

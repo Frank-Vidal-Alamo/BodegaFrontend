@@ -3,14 +3,13 @@ import { Minus, Plus, X } from 'lucide-react';
 import { CartItem  } from '../../types';
 
 interface CarritoFilaProps {
-  item: CartItem ;
-  onActualizarCantidad: (productoId: any, cantidad: number) => void;
-  onEliminar: (productoId: string) => void;
+  item: CartItem;
+  onActualizarCantidad: (productoId: number, cantidad: number) => void;
+  onEliminar: (productoId: number) => void;
 }
 
 export function CarritoFila({ item, onActualizarCantidad, onEliminar }: CarritoFilaProps) {
   const handleIncrement = () => {
-    // CORRECCIÓN: Se cambió 'stock_actual' por 'stock'
     if (item.quantity < item.product.stock_current) {
       onActualizarCantidad(item.product.id, item.quantity + 1);
     }
@@ -33,20 +32,19 @@ export function CarritoFila({ item, onActualizarCantidad, onEliminar }: CarritoF
 
       <div className="flex items-center gap-1">
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           className="h-7 w-7 p-0"
           onClick={handleDecrement}
         >
           <Minus className="h-3 w-3" />
         </Button>
-        <span className="w-8 text-center text-sm font-medium tabular-nums">{item.cantidad}</span>
+        <span className="w-8 text-center text-sm font-medium tabular-nums">{item.quantity}</span>
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           className="h-7 w-7 p-0"
           onClick={handleIncrement}
-          // CORRECCIÓN: Se cambió 'stock_actual' por 'stock'
           disabled={item.quantity >= item.product.stock_current}
         >
           <Plus className="h-3 w-3" />
