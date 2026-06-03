@@ -1,14 +1,18 @@
 // ============================================
 // TIPOS DE USUARIO Y AUTENTICACIÓN
 // ============================================
-export type UserRole = 'admin' | 'user';  // era 'ADMIN' | 'USER'
+export type UserRole = 'admin' | 'user';  // Backend usa roles en minúsculas
+export type UserRoleDisplay = 'ADMIN' | 'USER';
 
 export interface User {
   id: number;
   email: string;
-  full_name: string;    // era "username"
-  role: UserRole;       // era "rol"
+  full_name: string;
+  username?: string;                // alias para componentes legacy
+  role: UserRole;
+  rol?: UserRoleDisplay;            // alias en mayúsculas para mostrar en UI
   is_active: boolean;
+  created_at?: string;
 }
 
 export interface AuthTokens {
@@ -19,6 +23,12 @@ export interface AuthTokens {
 
 export interface LoginCredentials {
   email: string;
+  password: string;
+}
+
+export interface RegisterRequest {
+  email: string;
+  full_name: string;
   password: string;
 }
 
@@ -35,20 +45,24 @@ export interface DecodedToken {
 export interface CashBox {
   id: number;
   name: string;
+  description?: string;
   active: boolean;       // era "is_active"
 }
 
 export interface CashSession {
   id: number;
-  caja_box_id: number;                        
-  opening_usuario_id: number;                
+  caja_box_id: number;
+  opening_usuario_id: number;
   closing_usuario_id: number | null;
   operation_date: string;
+  opened_at?: string;
+  closed_at?: string | null;
   opening_amount: number;
   closing_physical_amount: number | null;
   theoretical_amount: number | null;
   closing_difference: number | null;
-  status: 'ABIERTA' | 'CERRADA';             
+  status: 'ABIERTA' | 'CERRADA';
+  cash_box?: CashBox;
 }
 
 export interface OpenCashRequest {
@@ -74,16 +88,23 @@ export interface Category {
 export interface Product {
   id: number;
   code: string;
+  sku?: string;
   barcode?: string;
   name: string;
   categoria_id?: number;
+  category_id?: number;
+  category?: Category;
   brand?: string;
-  unit_measure: string;
-  venta_price: number;       
+  unit_measure?: string;
+  price: number;
+  venta_price: number;
   unit_cost?: number;
-  stock_current: number;     
-  stock_minimum: number;     
-  active: boolean;           
+  stock_actual: number;
+  stock_current: number;
+  stock_minimo: number;
+  stock_minimum: number;
+  is_active: boolean;
+  active: boolean;
 }
 
 export interface AjusteInventarioRequest {
@@ -98,16 +119,19 @@ export type CreditStatus = 'ACTIVO' | 'MOROSO' | 'BLOQUEADO';
 
 export interface Client {
   id: number;
-  document?: string;      
-  names: string;         
-  last_names?: string;    
+  document?: string;
+  names: string;
+  name: string;
+  last_names?: string;
   phone?: string;
-  email?: string;         
+  email?: string;
   address?: string;
   credit_limit: number;
   pending_balance: number;
   credit_status: CreditStatus;
   created_at: string;
+  is_active?: boolean;
+  active?: boolean;
 }
 
 // ============================================
