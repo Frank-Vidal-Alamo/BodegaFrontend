@@ -1,132 +1,160 @@
-import { AlertTriangle, TrendingUp, Users, DollarSign, Package } from "lucide-react";
+import { Card } from "../components/ui/card";
+import { EstadoBadge } from "../components/camuchita/EstadoBadge";
+import { DollarSign, Wallet, AlertCircle, ShoppingCart } from "lucide-react";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "../components/ui/table";
 import { Badge } from "../components/ui/badge";
-
-const mockSales = [
-  { id: "V001", time: "14:35", customer: "Contado", amount: 45.50, type: "CONTADO" },
-  { id: "V002", time: "14:22", customer: "Juan Pérez", amount: 120.00, type: "FIADO" },
-  { id: "V003", time: "14:10", customer: "Contado", amount: 33.20, type: "CONTADO" },
-  { id: "V004", time: "13:55", customer: "María García", amount: 85.50, type: "FIADO" },
-  { id: "V005", time: "13:40", customer: "Contado", amount: 67.80, type: "CONTADO" },
-];
-
-const lowStockProducts = [
-  { name: "Arroz Costeño 1kg", stock: 5, minStock: 20 },
-  { name: "Aceite Primor 1L", stock: 8, minStock: 15 },
-  { name: "Azúcar Rubia 1kg", stock: 12, minStock: 25 },
-  { name: "Leche Gloria 400g", stock: 6, minStock: 30 },
-];
+import { useApp } from "../context/AppContext";
+import { useCash } from "../context/CashContext";
 
 export function DashboardPage() {
+  const { ventasDelDia, productos, clientes } = useApp();
+  const { cashSession } = useCash();
+  const ventas = ventasDelDia();
+  const totalVentasDia = ventas.reduce((sum, venta) => sum + venta.total, 0);
+  const cuentasPorCobrarTotal = clientes.reduce((sum, cliente) => sum + (cliente.pending_balance ?? 0), 0);
+  const productosStockBajo = productos.filter(
+    (producto) => producto.stock_actual < producto.stock_minimo
+  );
+  const cajaSaldo = cashSession?.theoretical_amount ?? 0;
+  const cajaEstado = cashSession?.status ?? 'CERRADA';
+
   return (
-    <div className="p-6 space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Dashboard</h1>
-        <p className="text-sm text-slate-600 mt-1">Resumen de operaciones del día</p>
+    <div className="p-6">
+      <div className="mb-6">
+        <h1 className="text-2xl font-semibold">Dashboard</h1>
+        <p className="text-sm text-slate-600">Resumen de operaciones del día</p>
       </div>
 
-      {/* Métricas principales */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white rounded-lg border border-slate-200 p-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <Card className="p-4">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-xs text-slate-600">Ventas del día</p>
-              <p className="text-2xl font-semibold text-slate-900 mt-1">S/ 352.00</p>
-              <p className="text-xs text-emerald-600 mt-1 flex items-center gap-1">
-                <TrendingUp className="size-3" />
-                +12% vs ayer
-              </p>
+              <p className="text-sm text-slate-600">Ventas del día</p>
+              <p className="text-2xl font-bold tabular-nums">S/ {totalVentasDia.toFixed(2)}</p>
+              <p className="text-xs text-slate-500 mt-1">{ventas.length} ventas</p>
             </div>
             <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
-              <DollarSign className="size-6 text-blue-600" />
+              <DollarSign className="w-6 h-6 text-blue-600" />
             </div>
           </div>
-        </div>
+        </Card>
 
-        <div className="bg-white rounded-lg border border-slate-200 p-4">
+        <Card className="p-4">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-xs text-slate-600">Caja actual</p>
-              <p className="text-2xl font-semibold text-slate-900 mt-1">S/ 1,245.50</p>
-              <Badge status="ABIERTA" />
+              <p className="text-sm text-slate-600">Caja actual</p>
+              <p className="text-2xl font-bold tabular-nums">S/ {cajaSaldo.toFixed(2)}</p>
+              <div className="mt-1">
+                <EstadoBadge estado={cajaEstado} />
+              </div>
             </div>
             <div className="w-12 h-12 bg-emerald-100 rounded-lg flex items-center justify-center">
-              <DollarSign className="size-6 text-emerald-600" />
+              <Wallet className="w-6 h-6 text-emerald-600" />
             </div>
           </div>
-        </div>
+        </Card>
 
-        <div className="bg-white rounded-lg border border-slate-200 p-4">
+        <Card className="p-4">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-xs text-slate-600">Cuentas por cobrar</p>
-              <p className="text-2xl font-semibold text-slate-900 mt-1">S/ 2,890.00</p>
-              <p className="text-xs text-slate-500 mt-1">15 clientes</p>
+              <p className="text-sm text-slate-600">Cuentas por cobrar</p>
+              <p className="text-2xl font-bold tabular-nums text-red-600">
+                S/ {cuentasPorCobrarTotal.toFixed(2)}
+              </p>
+              <p className="text-xs text-slate-500 mt-1">De {clientes.length} clientes</p>
             </div>
             <div className="w-12 h-12 bg-amber-100 rounded-lg flex items-center justify-center">
-              <Users className="size-6 text-amber-600" />
+              <ShoppingCart className="w-6 h-6 text-amber-600" />
             </div>
           </div>
-        </div>
+        </Card>
 
-        <div className="bg-white rounded-lg border border-slate-200 p-4">
+        <Card className="p-4">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-xs text-slate-600">Alertas de stock</p>
-              <p className="text-2xl font-semibold text-slate-900 mt-1">{lowStockProducts.length}</p>
-              <Badge status="PENDIENTE">Requiere atención</Badge>
+              <p className="text-sm text-slate-600">Alertas de stock</p>
+              <p className="text-2xl font-bold">{productosStockBajo.length}</p>
+              <p className="text-xs text-slate-500 mt-1">Productos bajo mínimo</p>
             </div>
-            <div className="w-12 h-12 bg-red-100 rounded-lg flex items-center justify-center">
-              <Package className="size-6 text-red-600" />
+            <div className="w-12 h-12 bg-amber-100 rounded-lg flex items-center justify-center">
+              <AlertCircle className="w-6 h-6 text-amber-600" />
             </div>
           </div>
-        </div>
+        </Card>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Últimas ventas */}
-        <div className="bg-white rounded-lg border border-slate-200 p-4">
-          <h3 className="font-semibold text-slate-900 mb-4">Últimas ventas del día</h3>
-          <div className="space-y-2">
-            {mockSales.map((sale) => (
-              <div key={sale.id} className="flex items-center justify-between py-2 border-b border-slate-100 last:border-0">
-                <div>
-                  <div className="text-sm font-medium text-slate-900">{sale.id}</div>
-                  <div className="text-xs text-slate-500">{sale.time} • {sale.customer}</div>
-                </div>
-                <div className="text-right">
-                  <div className="text-sm font-semibold text-slate-900">S/ {sale.amount.toFixed(2)}</div>
-                  <Badge status={sale.type === "CONTADO" ? "ACTIVO" : "PENDIENTE"}>
-                    {sale.type}
-                  </Badge>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+        <Card className="p-4">
+          <h2 className="font-semibold mb-4">Últimas 5 ventas del día</h2>
+          {ventas.length === 0 ? (
+            <p className="text-sm text-slate-500 text-center py-8">No hay ventas registradas hoy</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>ID</TableHead>
+                  <TableHead>Tipo</TableHead>
+                  <TableHead>Cliente</TableHead>
+                  <TableHead className="text-right">Total</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {ventas.slice(0, 5).map((venta) => (
+                  <TableRow key={venta.id}>
+                    <TableCell className="font-medium text-xs">{venta.id}</TableCell>
+                    <TableCell>
+                      <Badge status={venta.tipo === 'CONTADO' ? 'ACTIVO' : 'PENDIENTE'}>
+                        {venta.tipo}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-sm">{venta.cliente_nombre || '-'}</TableCell>
+                    <TableCell className="text-right font-semibold tabular-nums">
+                      S/ {venta.total.toFixed(2)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </Card>
 
-        {/* Productos con stock bajo */}
-        <div className="bg-white rounded-lg border border-slate-200 p-4">
-          <h3 className="font-semibold text-slate-900 mb-4 flex items-center gap-2">
-            <AlertTriangle className="size-5 text-amber-500" />
-            Productos con stock bajo
-          </h3>
-          <div className="space-y-3">
-            {lowStockProducts.map((product, index) => (
-              <div key={index} className="flex items-center justify-between p-3 bg-amber-50 rounded-lg border border-amber-200">
-                <div>
-                  <div className="text-sm font-medium text-slate-900">{product.name}</div>
-                  <div className="text-xs text-slate-600 mt-1">
-                    Mínimo requerido: {product.minStock} unidades
+        <Card className="p-4">
+          <h2 className="font-semibold mb-4">Productos con stock bajo mínimo</h2>
+          {productosStockBajo.length === 0 ? (
+            <p className="text-sm text-slate-500 text-center py-8">
+              ✓ Todos los productos tienen stock adecuado
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {productosStockBajo.map((producto) => (
+                <div
+                  key={producto.id}
+                  className="flex items-center justify-between p-3 bg-amber-50 border border-amber-200 rounded-lg"
+                >
+                  <div>
+                    <p className="text-sm font-medium">{producto.name}</p>
+                    <p className="text-xs text-slate-600">Cód: {producto.code}</p>
+                  </div>
+                  <div className="text-right">
+                    <Badge status="PENDIENTE" className="bg-amber-100 text-amber-800">
+                      Stock: {producto.stock_actual}
+                    </Badge>
+                    <p className="text-xs text-slate-500 mt-1">
+                      Mín: {producto.stock_minimo}
+                    </p>
                   </div>
                 </div>
-                <div className="text-right">
-                  <div className="text-lg font-semibold text-amber-800">{product.stock}</div>
-                  <div className="text-xs text-amber-600">en stock</div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+              ))}
+            </div>
+          )}
+        </Card>
       </div>
     </div>
   );

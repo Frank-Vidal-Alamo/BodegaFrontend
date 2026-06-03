@@ -1,13 +1,14 @@
-import { useState } from 'react';
+import { ChangeEvent, useState } from 'react';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '../components/ui/sheet';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from '../components/ui/dialog';
 import { EstadoBadge } from '../components/camuchita/EstadoBadge';
 import { ClienteCreditoCard } from '../components/camuchita/ClienteCreditoCard';
 import { useApp } from '../context/AppContext';
+import { apiService } from '../services/api.service';
 import { Client, PaymentMethod, DocumentType } from '../types'; // 💡 Agregados PaymentMethod y DocumentType
 import { Search, UserPlus, Eye, Edit, DollarSign } from 'lucide-react';
 import { format } from 'date-fns';
@@ -23,12 +24,20 @@ import {
 } from '../components/ui/table';
 
 export default function ClientesPage() {
-  const { clientes, obtenerCuentasCliente, registrarAbono, caja } = useApp();
+  const { clientes, obtenerCuentasCliente, registrarAbono, caja, agregarCliente } = useApp();
   const [busqueda, setBusqueda] = useState('');
   const [clienteSeleccionado, setClienteSeleccionado] = useState<Client | null>(null);
   const [panelAbierto, setPanelAbierto] = useState(false);
   
   // Estados para el flujo del Abono
+  const [modalCliente, setModalCliente] = useState(false);
+  const [clienteForm, setClienteForm] = useState({
+    names: '',
+    document: '',
+    phone: '',
+    email: '',
+    address: '',
+  });
   const [modalAbono, setModalAbono] = useState(false);
   const [cuentaIdAbono, setCuentaIdAbono] = useState('');
   const [montoAbono, setMontoAbono] = useState('');
@@ -55,6 +64,38 @@ export default function ClientesPage() {
     }
     setCuentaIdAbono(String(cuentaId));
     setModalAbono(true);
+  };
+
+  const handleClienteInputChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const { name, value } = event.target;
+    setClienteForm((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleAgregarCliente = async () => {
+    if (!clienteForm.names.trim() || !clienteForm.document.trim()) {
+      toast.error('Complete el nombre y el documento del cliente.');
+      return;
+    }
+
+    try {
+      const createdClient = await apiService.createClient({
+        names: clienteForm.names,
+        document: clienteForm.document,
+        phone: clienteForm.phone,
+        email: clienteForm.email,
+        address: clienteForm.address,
+        credit_limit: 0,
+        pending_balance: 0,
+        credit_status: 'ACTIVO',
+        active: true,
+      });
+      agregarCliente(createdClient);
+      toast.success('Cliente agregado correctamente.');
+      setClienteForm({ names: '', document: '', phone: '', email: '', address: '' });
+      setModalCliente(false);
+    } catch (error) {
+      toast.error('No se pudo crear el cliente.');
+    }
   };
 
   const handleRegistrarAbono = async () => {
@@ -118,10 +159,86 @@ export default function ClientesPage() {
             className="pl-10"
           />
         </div>
-        <Button className="bg-blue-600 hover:bg-blue-700">
-          <UserPlus className="w-4 h-4 mr-2" />
-          Nuevo cliente
-        </Button>
+        <Dialog open={modalCliente} onOpenChange={setModalCliente}>
+          <DialogTrigger asChild>
+            <Button className="bg-blue-600 hover:bg-blue-700">
+              <UserPlus className="w-4 h-4 mr-2" />
+              Nuevo cliente
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle>Nuevo cliente</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div>
+                <Label htmlFor="cliente-nombre">Nombre completo</Label>
+                <Input
+                  id="cliente-nombre"
+                  name="names"
+                  value={clienteForm.names}
+                  onChange={handleClienteInputChange}
+                  placeholder="Ej. Juan Pérez"
+                  className="mt-1"
+                />
+              </div>
+              <div>
+                <Label htmlFor="cliente-documento">Documento</Label>
+                <Input
+                  id="cliente-documento"
+                  name="document"
+                  value={clienteForm.document}
+                  onChange={handleClienteInputChange}
+                  placeholder="DNI o RUC"
+                  className="mt-1"
+                />
+              </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <Label htmlFor="cliente-telefono">Teléfono</Label>
+                  <Input
+                    id="cliente-telefono"
+                    name="phone"
+                    value={clienteForm.phone}
+                    onChange={handleClienteInputChange}
+                    placeholder="Ej. 987654321"
+                    className="mt-1"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="cliente-email">Email</Label>
+                  <Input
+                    id="cliente-email"
+                    name="email"
+                    value={clienteForm.email}
+                    onChange={handleClienteInputChange}
+                    placeholder="Ej. cliente@dominio.com"
+                    className="mt-1"
+                  />
+                </div>
+              </div>
+              <div>
+                <Label htmlFor="cliente-direccion">Dirección</Label>
+                <Input
+                  id="cliente-direccion"
+                  name="address"
+                  value={clienteForm.address}
+                  onChange={handleClienteInputChange}
+                  placeholder="Ej. Av. Siempre Viva 123"
+                  className="mt-1"
+                />
+              </div>
+            </div>
+            <DialogFooter className="mt-4">
+              <Button type="button" variant="secondary" onClick={() => setModalCliente(false)}>
+                Cancelar
+              </Button>
+              <Button type="button" onClick={handleAgregarCliente}>
+                Guardar cliente
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
 
       {/* Tabla de clientes */}

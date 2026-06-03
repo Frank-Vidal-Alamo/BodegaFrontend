@@ -29,15 +29,31 @@ export function CashProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(false);
   const { isAuthenticated, user } = useAuth();
 
-  // Cargar la sesión de caja desde el almacenamiento local cuando el usuario se autentica.
+  // Cargar la sesión de caja desde el backend cuando el usuario se autentica.
   useEffect(() => {
-    if (isAuthenticated && user) {
-      loadStoredCashSession();
-    } else {
-      setCashSession(null);
-      // No eliminamos la sesión activa de caja del almacenamiento local aquí,
-      // porque el usuario puede haber cerrado sesión sin cerrar la caja.
-    }
+    let mounted = true;
+
+    const loadSession = async () => {
+      if (!isAuthenticated || !user) {
+        if (mounted) {
+          setCashSession(null);
+          saveCashSession(null);
+        }
+        return;
+      }
+
+      if (mounted) setIsLoading(true);
+      try {
+        loadStoredCashSession();
+      } finally {
+        if (mounted) setIsLoading(false);
+      }
+    };
+
+    loadSession();
+    return () => {
+      mounted = false;
+    };
   }, [isAuthenticated, user]);
 
   const loadStoredCashSession = () => {
@@ -81,10 +97,13 @@ export function CashProvider({ children }: { children: ReactNode }) {
       setCashSession(session);
       saveCashSession(session);
     } catch (error) {
-      if (error instanceof Error && error.message.includes('Ya existe una sesión abierta')) {
-        throw new Error(
-          'Ya existe una caja abierta con ese número y fecha. Usa la vista de Caja para continuar o cierra la caja actual antes de abrir una nueva.'
-        );
+      if (error instanceof Error) {
+        const status = (error as any).status;
+        if (status === 409 || error.message.includes('Ya existe una sesión abierta')) {
+          throw new Error(
+            'Ya existe una caja abierta en el backend. Usa la vista de Caja para continuar o cierra la caja actual antes de abrir una nueva.'
+          );
+        }
       }
       throw error;
     }

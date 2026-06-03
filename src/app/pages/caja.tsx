@@ -4,17 +4,9 @@ import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Modal } from "../components/ui/modal";
-import { DollarSign, TrendingUp, TrendingDown, AlertCircle } from "lucide-react";
+import { DollarSign, AlertCircle } from "lucide-react";
 import { useCash } from "../context/CashContext";
 import { toast } from "sonner";
-
-const mockMovements = [
-  { id: 1, type: "Ingreso", concept: "Venta #V001", amount: 45.5, time: "14:35" },
-  { id: 2, type: "Ingreso", concept: "Venta #V002", amount: 120.0, time: "14:22" },
-  { id: 3, type: "Egreso", concept: "Compra de productos", amount: -250.0, time: "14:00" },
-  { id: 4, type: "Ingreso", concept: "Venta #V003", amount: 33.2, time: "13:55" },
-  { id: 5, type: "Ingreso", concept: "Abono cliente", amount: 100.0, time: "13:40" },
-];
 
 export function CajaPage() {
   const navigate = useNavigate();
@@ -25,9 +17,7 @@ export function CajaPage() {
 
   const cashCountedNum = parseFloat(cashCounted) || 0;
   const saldoInicial = cashSession?.opening_amount ?? 0;
-  const ingresos = 298.7;
-  const egresos = 250.0;
-  const saldoTeorico = saldoInicial + ingresos - egresos;
+  const saldoTeorico = cashSession?.theoretical_amount ?? saldoInicial;
   const difference = cashCountedNum - saldoTeorico;
 
   const isCajaOpen = hasCashOpen && cashSession?.status === "ABIERTA";
@@ -128,63 +118,82 @@ export function CajaPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="bg-white rounded-lg border border-slate-200 p-4">
           <div className="flex items-center gap-2 text-slate-600 mb-1">
-            <DollarSign className="size-4" />
+            <DollarSign className="w-4 h-4" />
             <span className="text-xs">Saldo inicial</span>
           </div>
           <p className="text-xl font-semibold text-slate-900">S/ {saldoInicial.toFixed(2)}</p>
         </div>
 
-        <div className="bg-emerald-50 rounded-lg border border-emerald-200 p-4">
-          <div className="flex items-center gap-2 text-emerald-700 mb-1">
-            <TrendingUp className="size-4" />
-            <span className="text-xs">Ingresos del día</span>
-          </div>
-          <p className="text-xl font-semibold text-emerald-700">S/ {ingresos.toFixed(2)}</p>
-        </div>
-
-        <div className="bg-red-50 rounded-lg border border-red-200 p-4">
-          <div className="flex items-center gap-2 text-red-700 mb-1">
-            <TrendingDown className="size-4" />
-            <span className="text-xs">Egresos del día</span>
-          </div>
-          <p className="text-xl font-semibold text-red-700">S/ {egresos.toFixed(2)}</p>
-        </div>
-
         <div className="bg-blue-50 rounded-lg border border-blue-200 p-4">
           <div className="flex items-center gap-2 text-blue-700 mb-1">
-            <DollarSign className="size-4" />
+            <DollarSign className="w-4 h-4" />
             <span className="text-xs">Saldo teórico actual</span>
           </div>
           <p className="text-xl font-semibold text-blue-700">S/ {saldoTeorico.toFixed(2)}</p>
         </div>
+
+        <div className="bg-slate-50 rounded-lg border border-slate-200 p-4">
+          <div className="flex items-center gap-2 text-slate-700 mb-1">
+            <DollarSign className="w-4 h-4" />
+            <span className="text-xs">Monto de cierre previsto</span>
+          </div>
+          <p className="text-xl font-semibold text-slate-900">
+            {cashSession?.closing_physical_amount != null
+              ? `S/ ${cashSession.closing_physical_amount.toFixed(2)}`
+              : 'Pendiente'}
+          </p>
+        </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-slate-200">
-        <div className="p-4 border-b border-slate-200">
-          <h3 className="font-semibold text-slate-900">Últimos movimientos</h3>
+      <div className="bg-white rounded-xl border border-slate-200 p-4">
+        <div className="flex items-center justify-between mb-3">
+          <div>
+            <h3 className="font-semibold text-slate-900">Resumen de sesión</h3>
+            <p className="text-sm text-slate-500">
+              Información registrada por la sesión de caja abierta.
+            </p>
+          </div>
+          <Badge status={cashSession?.status ?? 'CERRADA'} />
         </div>
-        <div className="divide-y divide-slate-100">
-          {mockMovements.map((mov) => (
-            <div key={mov.id} className="flex items-center justify-between p-4 hover:bg-slate-50">
-              <div>
-                <div className="flex items-center gap-2">
-                  {mov.type === "Ingreso" ? (
-                    <TrendingUp className="size-4 text-emerald-600" />
-                  ) : (
-                    <TrendingDown className="size-4 text-red-600" />
-                  )}
-                  <span className="text-sm font-medium text-slate-900">{mov.concept}</span>
-                </div>
-                <p className="text-xs text-slate-500 mt-1">{mov.time}</p>
-              </div>
-              <div className={`text-sm font-semibold ${mov.type === "Ingreso" ? "text-emerald-600" : "text-red-600"}`}>
-                {mov.amount > 0 ? "+" : ""}S/ {mov.amount.toFixed(2)}
-              </div>
-            </div>
-          ))}
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="rounded-lg border border-slate-200 p-3">
+            <p className="text-xs text-slate-500">Caja</p>
+            <p className="font-medium text-slate-900 mt-1">
+              {cashSession?.cash_box?.name ?? `Caja #${cashSession?.caja_box_id ?? ''}`}
+            </p>
+          </div>
+          <div className="rounded-lg border border-slate-200 p-3">
+            <p className="text-xs text-slate-500">Fecha de operación</p>
+            <p className="font-medium text-slate-900 mt-1">
+              {cashSession?.operation_date ?? 'No disponible'}
+            </p>
+          </div>
+          <div className="rounded-lg border border-slate-200 p-3">
+            <p className="text-xs text-slate-500">Apertura</p>
+            <p className="font-medium text-slate-900 mt-1">
+              {cashSession?.opened_at
+                ? new Date(cashSession.opened_at).toLocaleString('es-PE', {
+                    day: '2-digit',
+                    month: 'short',
+                    year: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })
+                : 'No disponible'}
+            </p>
+          </div>
+          <div className="rounded-lg border border-slate-200 p-3">
+            <p className="text-xs text-slate-500">Diferencia de cierre</p>
+            <p className="font-medium text-slate-900 mt-1">
+              {cashSession?.closing_difference != null
+                ? `S/ ${cashSession.closing_difference.toFixed(2)}`
+                : 'N/A'}
+            </p>
+          </div>
         </div>
       </div>
 

@@ -18,6 +18,7 @@ export function ProductCard({
   price, 
   stock, 
   minStock, 
+  category,
   onAddToCart 
 }: ProductCardProps) {
   const isLowStock = stock < minStock;
@@ -30,7 +31,12 @@ export function ProductCard({
     `}>
       <div className="flex flex-col gap-2">
         <div className="flex items-start justify-between gap-2">
-          <h4 className="text-sm font-medium text-slate-900 line-clamp-2">{name}</h4>
+          <div className="space-y-1">
+            <h4 className="text-sm font-medium text-slate-900 line-clamp-2">{name}</h4>
+            {category && (
+              <p className="text-xs text-slate-500">{category}</p>
+            )}
+          </div>
           {isLowStock && (
             <Badge status="PENDIENTE">
               <AlertTriangle className="size-3" />

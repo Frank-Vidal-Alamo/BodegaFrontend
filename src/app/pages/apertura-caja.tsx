@@ -6,48 +6,30 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router';
 import { useCash } from '../context/CashContext';
-import { apiService } from '../services/api.service';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Card } from '../components/ui/card';
 import { LockOpen, DollarSign } from 'lucide-react';
-import type { CashBox } from '../types';
 import { toast } from 'sonner';
+import type { CashBox } from '../types';
 
 export function AperturaCajaPage() {
   const { openCash, hasCashOpen } = useCash();
   const navigate = useNavigate();
-  const [cashBoxes, setCashBoxes] = useState<CashBox[]>([]);
+  const [cashBoxes] = useState<CashBox[]>([]);
   const [selectedBoxId, setSelectedBoxId] = useState<number | null>(null);
   const [manualBoxId, setManualBoxId] = useState('');
   const [openingAmount, setOpeningAmount] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [isLoadingBoxes, setIsLoadingBoxes] = useState(true);
-  const [hasCashBoxFetchError, setHasCashBoxFetchError] = useState(false);
+  const [isLoadingBoxes] = useState(false);
+  const [hasCashBoxFetchError] = useState(true);
 
   useEffect(() => {
     if (hasCashOpen) {
       navigate('/caja');
-      return;
     }
-    loadCashBoxes();
   }, [hasCashOpen, navigate]);
-
-  const loadCashBoxes = async () => {
-    try {
-      const boxes = await apiService.getCashBoxes();
-      setCashBoxes(boxes);
-      if (boxes.length === 1) {
-        setSelectedBoxId(boxes[0].id);
-      }
-    } catch (error) {
-      setHasCashBoxFetchError(true);
-      toast.error('No se pudo cargar la lista de cajas. Ingresa el ID manualmente.');
-    } finally {
-      setIsLoadingBoxes(false);
-    }
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

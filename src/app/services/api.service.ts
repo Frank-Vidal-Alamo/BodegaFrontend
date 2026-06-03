@@ -5,6 +5,7 @@
 
 import type {
   LoginCredentials,
+  RegisterRequest,
   AuthTokens,
   User,
   CashBox,
@@ -20,12 +21,13 @@ import type {
   CreatePurchaseRequest,
   Purchase,
   PaymentRequest,
+  PaymentResponse,
   InventoryMovement,
 } from '../types';
 
 // Configuración base de la API
 // En desarrollo usamos proxy de Vite para evitar problemas de CORS.
-const API_BASE_URL = import.meta.env.VITE_API_URL || '';
+const API_BASE_URL = (import.meta as any).env?.VITE_API_URL || '';
 
 class ApiService {
   private refreshPromise: Promise<AuthTokens> | null = null;
@@ -98,7 +100,7 @@ class ApiService {
           const message = (json as any).message || 'Error desconocido';
           throw new Error(message);
         }
-        return (json as any).data ?? json;
+        return (json as any).data !== undefined ? (json as any).data : json;
       }
       return json as any;
     };
@@ -121,15 +123,18 @@ class ApiService {
         }
         const retryJson = await retryResponse.json().catch(() => null);
         if (retryJson && typeof retryJson === 'object' && 'success' in retryJson) {
-          return ((retryJson as any).data ?? retryJson) as T;
+          return ((retryJson as any).data !== undefined ? (retryJson as any).data : retryJson) as T;
         }
         return retryJson as T;
       }
     }
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: 'Error desconocido' }));
-      throw new Error((error as any).message || `Error ${response.status}`);
+      const error = await response.json().catch(() => ({ message: `Error ${response.status}` }));
+      const message = (error as any).message || `Error ${response.status}`;
+      const err = new Error(message);
+      (err as any).status = response.status;
+      throw err;
     }
 
     if (response.status === 204) {
@@ -147,6 +152,13 @@ class ApiService {
     return this.request<AuthTokens>('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify(credentials),
+    });
+  }
+
+  async registerUser(data: RegisterRequest): Promise<AuthTokens> {
+    return this.request<AuthTokens>('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(data),
     });
   }
 
@@ -191,7 +203,7 @@ class ApiService {
   // ============================================
 
   async getCashBoxes(): Promise<CashBox[]> {
-    return this.request<CashBox[]>('/api/cash/boxes');
+    throw new Error('GET /api/cash/boxes no está soportado por el backend actual');
   }
 
   async openCashSession(data: OpenCashRequest): Promise<CashSession> {
@@ -201,8 +213,9 @@ class ApiService {
     });
   }
 
-  async getActiveCashSession(): Promise<CashSession> {
-    return this.request<CashSession>('/api/cash/sessions/active');
+  async getActiveCashSession(): Promise<CashSession | null> {
+    // El backend actual no expone un endpoint para obtener la sesión activa.
+    return null;
   }
 
   async closeCashSession(sessionId: number, data: CloseCashRequest): Promise<CashSession> {
@@ -229,11 +242,11 @@ class ApiService {
         ? `Categoría ${categoryId}`
         : undefined;
 
-    return {
+    const product: Product = {
       id: raw.id,
       name: raw.name ?? raw.nombre ?? '',
       code: raw.code ?? raw.sku ?? '',
-      sku: raw.code ?? raw.sku ?? '',
+      sku: raw.sku ?? raw.code ?? undefined,
       barcode: raw.barcode ?? null,
       categoria_id: raw.categoria_id ?? null,
       category_id: raw.category_id ?? raw.categoria_id ?? null,
@@ -241,10 +254,38 @@ class ApiService {
       brand: raw.brand ?? null,
       unit_measure: raw.unit_measure ?? undefined,
       price: Number(raw.venta_price ?? raw.price ?? 0),
+      venta_price: Number(raw.venta_price ?? raw.price ?? 0),
       unit_cost: raw.unit_cost != null ? Number(raw.unit_cost) : undefined,
       stock_actual: Number(raw.stock_current ?? raw.stock_actual ?? 0),
-      stock_minimo: Number(raw.stock_minimum ?? raw.min_stock ?? 0),
+      stock_current: Number(raw.stock_current ?? raw.stock_actual ?? 0),
+      stock_minimo: Number(raw.stock_minimum ?? raw.min_stock ?? raw.stock_minimo ?? 0),
+      stock_minimum: Number(raw.stock_minimum ?? raw.min_stock ?? raw.stock_minimo ?? 0),
       is_active: raw.active ?? raw.is_active ?? false,
+      active: raw.active ?? raw.is_active ?? false,
+    };
+
+    return product;
+  }
+
+  private normalizeClient(raw: any): Client {
+    const names = raw.names ?? raw.name ?? '';
+    const name = raw.name ?? raw.names ?? names;
+
+    return {
+      id: raw.id,
+      document: raw.document ?? raw.dni ?? '',
+      names,
+      name,
+      last_names: raw.last_names ?? raw.lastName ?? undefined,
+      phone: raw.phone ?? raw.telefono ?? undefined,
+      email: raw.email ?? undefined,
+      address: raw.address ?? raw.direccion ?? undefined,
+      credit_limit: Number(raw.credit_limit ?? raw.creditLimit ?? 0),
+      pending_balance: Number(raw.pending_balance ?? raw.pendingBalance ?? 0),
+      credit_status: (raw.credit_status ?? raw.status ?? 'ACTIVO') as any,
+      created_at: raw.created_at ?? raw.createdAt ?? '',
+      is_active: raw.active ?? raw.is_active ?? true,
+      active: raw.active ?? raw.is_active ?? true,
     };
   }
 
@@ -269,9 +310,14 @@ class ApiService {
     id: number,
     data: { quantity: number; reason: string }
   ): Promise<Product> {
+    // El backend espera los campos `cantidad` y `motivo` en el body
+    const payload = {
+      cantidad: data.quantity,
+      motivo: data.reason,
+    };
     return this.request<Product>(`/api/products/${id}/ajustes`, {
       method: 'POST',
-      body: JSON.stringify(data),
+      body: JSON.stringify(payload),
     });
   }
 
@@ -295,11 +341,13 @@ class ApiService {
   // ============================================
 
   async getClients(): Promise<Client[]> {
-    return this.request<Client[]>('/api/clients');
+    const rawClients = await this.request<any[]>('/api/clients');
+    return rawClients.map((raw) => this.normalizeClient(raw));
   }
 
   async getClient(id: number): Promise<Client> {
-    return this.request<Client>(`/api/clients/${id}`);
+    const rawClient = await this.request<any>(`/api/clients/${id}`);
+    return this.normalizeClient(rawClient);
   }
 
   async createClient(data: Partial<Client>): Promise<Client> {
@@ -354,8 +402,8 @@ class ApiService {
   // CUENTAS POR COBRAR
   // ============================================
 
-  async registerPayment(data: PaymentRequest): Promise<void> {
-    return this.request<void>('/api/receivables/payments', {
+  async registerPayment(data: PaymentRequest): Promise<PaymentResponse> {
+    return this.request<PaymentResponse>('/api/receivables/payments', {
       method: 'POST',
       body: JSON.stringify(data),
     });
